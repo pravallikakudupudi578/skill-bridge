@@ -2,6 +2,10 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import ollama
+import os
+from google import genai
+from dotenv import load_dotenv
+load_dotenv()
 
 app = FastAPI(
     title="SkillBridge AI",
@@ -361,38 +365,40 @@ def ai_mentor(data: dict):
     topic = data.get("topic", "Python Basics")
     question = data.get("question", "").strip()
 
+
+
+
     if not question:
         return {"answer": "Please enter a programming question."}
 
     try:
-        response = ollama.chat(
-            model="llama3.2:3b",
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        "You are SkillBridge AI, a friendly programming mentor. "
-                        "Explain concepts in simple language, give examples, "
-                        "and help students learn step by step. "
-                        "Focus on the selected topic: " + topic
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": question,
-                },
-            ],
+        api_key = os.getenv("GEMINI_API_KEY")
+
+        if not api_key:
+            return {"answer": "Gemini API key is not configured on the server."}
+
+        client = genai.Client(api_key=api_key)
+
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=(
+                "You are Skill Bridge, a helpful code-debugging tutor. "
+                "Give safe, clear, beginner-friendly explanations.\n\n"
+                + prompt
+            ),
         )
 
-        return {"answer": response["message"]["content"]}
+        return {"answer": response.text or "No response was generated."}
 
-    except Exception:
+    except Exception as e:
+        print("Gemini API error:", str(e))
         return {
             "answer": (
-                "Unable to connect to the AI model. "
-                "Please check whether Ollama is running."
+                "Unable to get an AI response. "
+                "Please check the Gemini API configuration."
             )
         }
+
 
 @app.post("/debug-code")
 def debug_code(data: dict):
@@ -413,22 +419,35 @@ def debug_code(data: dict):
         "Do not claim that you executed the code."
     )
 
+    
     try:
-        response = ollama.chat(
-            model="llama3.2:3b",
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        "You are SkillBridge AI, a helpful code-debugging tutor. "
-                        "Give safe, clear, beginner-friendly explanations."
-                    ),
-                },
-                {"role": "user", "content": prompt},
-            ],
+        api_key = os.getenv("GEMINI_API_KEY")
+
+        if not api_key:
+            return {"answer": "Gemini API key is not configured on the server."}
+
+        client = genai.Client(api_key=api_key)
+
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=(
+                "You are Skill Bridge, a helpful AI mentor for computer science "
+                "students preparing for placements. Explain concepts simply, "
+                "give step-by-step guidance, and provide beginner-friendly examples.\n\n"
+                + prompt
+            ),
         )
 
-        return {"answer": response["message"]["content"]}
+        return {"answer": response.text or "No response was generated."}
+
+    except Exception as e:
+        print("Gemini AI Mentor error:", str(e))
+        return {
+            "answer": (
+                "Unable to get an AI response. "
+                "Please check the Gemini API configuration."
+            )
+        }
 
     except Exception:
         return {
